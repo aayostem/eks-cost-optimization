@@ -1,0 +1,47 @@
+{
+    "Rules": [
+        {
+            "ID": "finops-tiering",
+            "Status": "Enabled",
+            "Filter": {
+                "And": {
+                    "Prefix": "",
+                    "ObjectSizeGreaterThan": 131072
+                }
+            },
+            "Transitions": [
+                {
+                    "Days": 30,
+                    "StorageClass": "STANDARD_IA"
+                },
+                {
+                    "Days": 90,
+                    "StorageClass": "GLACIER_INSTANT_RETRIEVAL"
+                },
+                {
+                    "Days": 365,
+                    "StorageClass": "DEEP_ARCHIVE"
+                }
+            ],
+            "Expiration": {
+                "Days": 730
+            },
+            "NoncurrentVersionTransitions": [
+                {
+                    "NoncurrentDays": 30,
+                    "StorageClass": "STANDARD_IA"
+                },
+                {
+                    "NoncurrentDays": 90,
+                    "StorageClass": "GLACIER_INSTANT_RETRIEVAL"
+                }
+            ],
+            "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 365
+            },
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+            }
+        }
+    ]
+}

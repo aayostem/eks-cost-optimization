@@ -1,0 +1,46 @@
+
+name: Weekly Cost Audit
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"  # Every Monday at 9 AM UTC
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      
+      - name: Run waste audit
+        run: |
+          ./scripts/waste-audit/waste-summary.sh > audit-report.txt
+      
+      - name: Check Kubecost rightsizing
+        run: |
+          kubectl port-forward -n kubecost service/kubecost-cost-analyzer 9090:9090 &
+          sleep 10
+          ./scripts/kubecost/get-rightsizing-recommendations.sh >> audit-report.txt
+      
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cost-audit-report
+          path: audit-report.txt
+      
+      - name: Send to Slack (if savings found)
+        if: contains(github.event_name, 'schedule')
+        uses: slackapi/slack-github-action@v1.25
+        with:
+          payload: |
+            {
+              "text": "📊 Weekly Cost Audit Complete\nSavings opportunities detected. See attached report."
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

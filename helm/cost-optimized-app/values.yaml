@@ -1,0 +1,88 @@
+
+# helm/cost-optimized-app/values.yaml
+# Default values for cost-optimized-app
+
+# Traffic tier determines resource sizes and Spot eligibility
+# Options: low, medium, high
+trafficTier: medium
+
+replicaCount: 2
+
+image:
+  repository: your-app
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Resource requests sized by traffic tier
+resources:
+  low:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "200m"
+      memory: "512Mi"
+  medium:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+  high:
+    requests:
+      cpu: "2000m"
+      memory: "4Gi"
+    limits:
+      cpu: "4000m"
+      memory: "8Gi"
+
+# Spot tolerations for low-traffic services
+spotEnabled: false
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+  className: alb
+  annotations: {}
+  hosts:
+    - host: app.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+
+# HPA for high-traffic services
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+# PodDisruptionBudget
+pdb:
+  enabled: true
+  minAvailable: 1
+
+# ServiceAccount
+serviceAccount:
+  create: true
+  name: ""
+
+# Security context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
+# FinOps annotations
+finops:
+  monthlyBudget: ""
+  alertThresholds: "75,90,100"
+  alertWebhook: ""

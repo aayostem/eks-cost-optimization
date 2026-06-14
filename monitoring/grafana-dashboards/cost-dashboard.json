@@ -1,0 +1,78 @@
+{
+    "title": "EKS Cost Optimization Dashboard",
+    "uid": "eks-cost-optimization",
+    "panels": [
+        {
+            "title": "Monthly Cost by Namespace",
+            "type": "piechart",
+            "targets": [
+                {
+                    "expr": "sum by (namespace) (kubecost_namespace_cost_total)"
+                }
+            ]
+        },
+        {
+            "title": "Cluster Efficiency",
+            "type": "gauge",
+            "fieldConfig": {
+                "thresholds": {
+                    "steps": [
+                        {
+                            "color": "red",
+                            "value": 0
+                        },
+                        {
+                            "color": "yellow",
+                            "value": 50
+                        },
+                        {
+                            "color": "green",
+                            "value": 70
+                        }
+                    ]
+                }
+            },
+            "targets": [
+                {
+                    "expr": "kubecost_cluster_efficiency"
+                }
+            ]
+        },
+        {
+            "title": "Spot vs On-Demand Split",
+            "type": "piechart",
+            "targets": [
+                {
+                    "expr": "count by (capacity_type) (kube_node_labels{label_karpenter_sh_capacity_type!=\"\"})"
+                }
+            ]
+        },
+        {
+            "title": "Karpenter Consolidation Events",
+            "type": "timeseries",
+            "targets": [
+                {
+                    "expr": "rate(karpenter_consolidation_events_total[1h])"
+                }
+            ]
+        },
+        {
+            "title": "Top 10 Services by Cost",
+            "type": "table",
+            "targets": [
+                {
+                    "expr": "topk(10, kubecost_deployment_cost_total)"
+                }
+            ]
+        },
+        {
+            "title": "Idle Cost Percentage",
+            "type": "gauge",
+            "targets": [
+                {
+                    "expr": "(sum(kubecost_idle_cost_total) / sum(kubecost_total_cost_total)) * 100"
+                }
+            ]
+        }
+    ]
+}

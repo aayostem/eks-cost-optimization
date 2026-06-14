@@ -1,0 +1,87 @@
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: risk-model-training-v3
+  namespace: riskoracle
+  labels:
+    app.kubernetes.io/name: riskoracle
+    app.kubernetes.io/component: training
+    version: v3
+spec:
+  # Retry up to 10 times — each retry resumes from checkpoint
+  backoffLimit: 10
+
+  # Never auto-delete — keep logs available for debugging
+  ttlSecondsAfterFinished: 86400
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: riskoracle
+        app.kubernetes.io/component: training
+      annotations:
+        # Tell Karpenter to prefer Spot for this workload
+        karpenter.sh/do-not-disrupt: "false"
+    spec:
+      # Restart policy for Jobs — OnFailure retries the pod
+      restartPolicy: OnFailure
+
+      # Schedule on GPU NodePool
+      nodeSelector:
+        role: gpu-ml
+
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        # Allow Spot instances
+        - key: karpenter.sh/capacity-type
+          operator: Equal
+          value: spot
+          effect: NoSchedule
+
+      # Graceful termination — give checkpoint 90 seconds to complete
+      terminationGracePeriodSeconds: 90
+
+      serviceAccountName: riskoracle-training
+
+      containers:
+        - name: trainer
+          image: ${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com/riskoracle/trainer:latest
+          command: ["python", "-m", "riskoracle.training.train"]
+
+          env:
+            - name: JOB_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CHECKPOINT_BUCKET
+              value: "riskoracle-checkpoints-${ACCOUNT_ID}"
+            - name: MAX_EPOCHS
+              value: "100"
+
+          resources:
+            requests:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "8"
+              memory: 24Gi
+              nvidia.com/gpu: "1"
+
+          # Liveness probe — detect hung training loops
+          livenessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - |
+                  import os, time
+                  mtime = os.path.getmtime('/tmp/training-heartbeat')
+                  assert time.time() - mtime < 300, 'No heartbeat in 5 minutes'
+            initialDelaySeconds: 120
+            periodSeconds: 60
+            failureThreshold: 3
